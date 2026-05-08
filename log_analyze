@@ -1,3 +1,5 @@
+mode: analyze
+time: 0.580271482467651 s
 
 id   r2             loss           score          model
 

@@ -2,7 +2,7 @@ from feature_information import FeatureInformation
 import os
 
 
-def display_result(results: list[FeatureInformation], n: int, path):
+def display_result(results: list[FeatureInformation], n: int, path, ti, mode: str):
     '''
     输出结果文件
     '''
@@ -17,11 +17,16 @@ def display_result(results: list[FeatureInformation], n: int, path):
                          result.get_loss(), result.get_score(), 
                          result.get_full_name()])
         
+    log += f'mode: {mode}\n'
+    time = str(ti.cumsum())
+    time = time[1:-2]
+    log += f'time: {time} s\n'
+
     # 一行一行写入log中
     for line in str_show:
         log += '\n{:<5}{:<15}{:<15}{:<15}{}\n'.format(*line)
 
     # 输出log
-    log_path = os.path.join(path, 'log')
+    log_path = os.path.join(path, f'log_{mode}')
     with open(log_path, 'w', encoding='utf-8') as file:
         file.write(log)

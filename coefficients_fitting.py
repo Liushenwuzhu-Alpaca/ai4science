@@ -7,7 +7,7 @@ from torch import nn
 
 
 # 进行拟合系数的函数
-def fit(x: pd.DataFrame, y: ND, device):
+def fit(x: pd.DataFrame, y: ND, device, mode: str):
     """
     系数拟合(只考虑一维情况)
     """
@@ -29,10 +29,12 @@ def fit(x: pd.DataFrame, y: ND, device):
     # X的每列数据即为y=a*f(x1,x2,..)+b中的f(x1,x2,..)方程数据
     # 对每列数据分别拟合系数
     for i in range(X.shape[1]):
-        # 解析解
-        # r2, p, loss = analytical_solving(X[:, i], y[:])
-        # 神经网络
-        r2, p, loss = net_solving(X[:, i], y[:], num_epochs=3000, batch_size=400, lr=0.1)
+        if mode == "analyze":
+            # 解析解
+            r2, p, loss = analytical_solving(X[:, i], y[:])
+        else:
+            # 神经网络
+            r2, p, loss = net_solving(X[:, i], y[:], num_epochs=3000, batch_size=400, lr=0.1)
 
         # 保存结果
         r2_out[i] = r2

@@ -6,7 +6,7 @@ import os
 from feature_information import FeatureInformation
 
 
-def plot_result(feature:FeatureInformation, target:pd.DataFrame, path):
+def plot_result(feature:FeatureInformation, target:pd.DataFrame, path, mode: str):
 
     # 定义颜色
     commoncolor3 = np.array([[81, 81, 81],
@@ -85,6 +85,6 @@ def plot_result(feature:FeatureInformation, target:pd.DataFrame, path):
     ax.minorticks_on()
 
     # 显示图形
-    full_path = os.path.join(path, 'fit.png')
+    full_path = os.path.join(path, f'fit_{mode}.png')
     plt.savefig(full_path)
     plt.close()
