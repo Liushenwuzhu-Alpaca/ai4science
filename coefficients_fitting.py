@@ -6,37 +6,37 @@ from torch.utils import data
 from torch import nn
 
 
-# 进行拟合系数的函数
 def fit(x: pd.DataFrame, y: ND, device, mode: str):
     """
-    系数拟合(只考虑一维情况)
+    Coefficient fitting.
+
+    mode='analyze': single-feature analytical solving
+    mode='neural': single-feature neural network
+    mode='multi_analyze': multi-feature analytical solving (top-k SIS features combined)
     """
-    # 将pd数据转为np数组
+    if mode == "multi_analyze":
+        return _fit_multi_analyze(x, y, device)
+
     X = torch.tensor(x.to_numpy(), device=device)
     y = torch.tensor(y, device=device)
 
-    # 检查数据形状，若不是列向量则转为列向量
     if len(X.shape) == 1:
         X = X.reshape(-1, 1)
     if len(y.shape) == 1:
         y = y.reshape(-1, 1)
 
-    # 创造储存结果的数组
     r2_out = [None] * (X.shape[1])
     p_out = [None] * (X.shape[1])
     loss_out = [None] * (X.shape[1])
 
-    # X的每列数据即为y=a*f(x1,x2,..)+b中的f(x1,x2,..)方程数据
-    # 对每列数据分别拟合系数
     for i in range(X.shape[1]):
         if mode == "analyze":
-            # 解析解
             r2, p, loss = analytical_solving(X[:, i], y[:])
         else:
-            # 神经网络
-            r2, p, loss = net_solving(X[:, i], y[:], num_epochs=3000, batch_size=400, lr=0.1)
+            r2, p, loss = net_solving(
+                X[:, i], y[:], num_epochs=3000, batch_size=400, lr=0.1
+            )
 
-        # 保存结果
         r2_out[i] = r2
         p_out[i] = p
         loss_out[i] = loss
@@ -44,38 +44,98 @@ def fit(x: pd.DataFrame, y: ND, device, mode: str):
     return r2_out, p_out, loss_out
 
 
+def _fit_multi_analyze(x: pd.DataFrame, y: ND, device):
+    """
+    Multi-feature analytical solving: combine top-k SIS features
+    and fit y = c1*f1 + c2*f2 + ... + c_k*f_k + b
+
+    Try different k values and return both single-feature and multi-feature results.
+    """
+    X_np = x.to_numpy()
+    y_np = y.flatten()
+
+    n_features = X_np.shape[1]
+
+    # Single-feature results (for compatibility with sort_result)
+    X_single = torch.tensor(X_np, device=device)
+    y_single = torch.tensor(y_np, device=device).reshape(-1, 1)
+
+    r2_out = []
+    p_out = []
+    loss_out = []
+
+    for i in range(n_features):
+        r2, p, loss = analytical_solving(X_single[:, i], y_single[:])
+        r2_out.append(r2)
+        p_out.append(p)
+        loss_out.append(loss)
+
+    # Multi-feature results for different k values
+    multi_results = {}
+    for k in range(2, min(n_features, 11)):
+        X_k = X_np[:, :k]
+        ones = np.ones((X_k.shape[0], 1))
+        X_aug = np.hstack((X_k, ones))
+
+        X_T_X = X_aug.T @ X_aug
+        lambda_reg = 1e-6
+        X_T_X_reg = X_T_X + lambda_reg * np.eye(X_T_X.shape[0])
+        X_T_y = X_aug.T @ y_np
+
+        try:
+            p = np.linalg.solve(X_T_X_reg, X_T_y)
+        except np.linalg.LinAlgError:
+            continue
+
+        y_pred = X_aug @ p
+        ss_total = np.sum((y_np - y_np.mean()) ** 2)
+        ss_residual = np.sum((y_np - y_pred) ** 2)
+        r2 = float(1 - ss_residual / ss_total)
+        mse_loss = float(np.mean((y_np - y_pred) ** 2) / 2)
+
+        multi_results[k] = {
+            "r2": r2,
+            "coefs": p.tolist(),
+            "loss": mse_loss,
+        }
+
+    if multi_results:
+        best_k = max(multi_results, key=lambda k: multi_results[k]["r2"])
+        print(
+            f"\n  [Multi-feature] Best k={best_k}, R2={multi_results[best_k]['r2']:.4f}"
+        )
+        for k, v in sorted(multi_results.items()):
+            print(f"    k={k}: R2={v['r2']:.4f}")
+
+        # Append multi-feature results as extra entries
+        for k, v in sorted(multi_results.items()):
+            r2_out.append(v["r2"])
+            p_out.append(v["coefs"])
+            loss_out.append(v["loss"])
+
+    return r2_out, p_out, loss_out
+
+
 def get_loss(y_true, y_pred):
-    """
-    计算损失函数
-    """
     return float(torch.mean((y_true - y_pred) ** 2) / 2)
 
 
 def get_r2(y_true, y_pred):
-    """
-    计算R2
-    """
     y_true_mean = torch.mean(y_true)
-    ss_total = torch.sum((y_true - y_true_mean) ** 2)  # 总平方和
-    ss_residual = torch.sum((y_true - y_pred) ** 2)  # 残差平方和
+    ss_total = torch.sum((y_true - y_true_mean) ** 2)
+    ss_residual = torch.sum((y_true - y_pred) ** 2)
     return float(1 - (ss_residual / ss_total))
 
 
 def analytical_solving(X: torch.tensor, y: torch.tensor, lambda_reg=1e-6):
-    """
-    lambda_reg: 正则化系数（防止 X^T X 不可逆）
-    """
-    # 检查数据形状，若不是列向量则转为列向量
     if len(X.shape) == 1:
         X = X.reshape(-1, 1)
     if len(y.shape) == 1:
         y = y.reshape(-1, 1)
 
-    # 增加一列全为1的列，用于计算截距
     ones = torch.ones((X.shape[0], 1), device=X.device, dtype=X.dtype)
     X = torch.hstack((X, ones))
 
-    # 计算解析解
     X_T_X = X.T @ X
     X_T_X_reg = X_T_X + lambda_reg * torch.eye(
         X_T_X.shape[0], dtype=X.dtype, device=X.device
@@ -87,9 +147,7 @@ def analytical_solving(X: torch.tensor, y: torch.tensor, lambda_reg=1e-6):
     r2 = get_r2(y, X @ p)
     loss = get_loss(y, X @ p)
 
-    # 展平p
     p = p.flatten().tolist()
-
     return r2, p, loss
 
 
@@ -97,9 +155,6 @@ def net_solving(
     X: torch.tensor, y: torch.tensor, num_epochs=40, batch_size=100, lr=0.1
 ):
     def load_array(data_arrays, batch_size, is_train=False):
-        """
-        构造一个PyTorch数据迭代器。
-        """
         dataset = data.TensorDataset(*data_arrays)
         return data.DataLoader(dataset, batch_size, shuffle=is_train)
 
@@ -110,22 +165,14 @@ def net_solving(
 
     features = X.float()
     labels = y.float()
-
-    # 创建数据迭代器
     data_iter = load_array((features, labels), batch_size)
-
-    # 定义模型
     net = nn.Sequential(nn.Linear(1, 1)).to(X.device)
-
-    # 初始化模型参数
     net[0].weight.data.normal_(0, 0.01)
     net[0].bias.data.fill_(0)
 
-    # 定义损失函数和优化器
     loss = nn.MSELoss()
     trainer = torch.optim.SGD(net.parameters(), lr=lr)
 
-    # 训练模型
     for epoch in range(num_epochs):
         for X_iter, y_iter in data_iter:
             l = loss(net(X_iter), y_iter)
@@ -133,21 +180,16 @@ def net_solving(
             l.backward()
             trainer.step()
 
-    # 获取模型参数
     p = np.array([])
     for w in net[0].weight.data.cpu().numpy():
         p = np.append(p, w)
-
     p = np.append(p, net[0].bias.data.cpu().numpy()[0])
     p = p.reshape(-1, 1)
 
-    # 计算R2
     X_cpu = X.cpu().numpy()
     y_cpu = y.cpu().numpy()
     X_cpu = np.hstack((X_cpu, np.ones((X_cpu.shape[0], 1))))
     r2 = get_r2(torch.tensor(y_cpu), torch.tensor(X_cpu @ p))
 
-    # 展平p
     p = [item for sublist in p for item in sublist]
-
     return r2, p, float(loss(net(features), labels).detach())
