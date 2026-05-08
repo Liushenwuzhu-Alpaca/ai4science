@@ -1,0 +1,44 @@
+mode: lasso (alpha=0.001)
+time: 36.19 s
+total_features: 11025
+sis_top_n: ALL (no SIS filtering)
+lasso_nonzero: 117
+r2_standardized: 0.9530
+r2_original: 0.9530
+mse_loss: 0.1704
+
+--- Top 20 LASSO features (sorted by |coef|) ---
+rank     std_coeffeature                                                     
+1          0.3192(gam*(ras**-1)*(alpl**0.5))                                 
+2          0.2769(gam*(alpl**0.5)*(kT**-1))                                  
+3          0.2159((omeg**3)*(gam**2)*(ras**-1))                              
+4          0.2102(log(gam+1)*(ras**-1)*(kT**-1))                             
+5          0.1905((gam**2)*(ras**-1)*log(alpl))                              
+6          0.1688((omeg**3)*(ras**-1)*(alpl**0.5))                           
+7         -0.1579((gam**2)*exp(ras)*log(alpl))                               
+8         -0.1548((ras**-1)*(alpl**0.3333333333333333)*(kT**2))              
+9          0.1433(log(gam+1)*(ras**-1)*(alpl**0.5))                          
+10         0.1429(gam*(ras**-1)*(kT**-1))                                    
+11        -0.1360((gam**2)*exp(ras)*(alpl**2))                               
+12         0.1264((ras**-1)*(alpl**0.3333333333333333)*(kT**-1))             
+13         0.1243(exp(-ras)*(alpl**3)*(kT**-1))                              
+14        -0.1118((omeg**3)*(gam**3)*exp(ras))                               
+15        -0.1114((omeg**-1)*gam*log(alpl+1))                                
+16         0.0974(gam*log(alpl)*(kT**-1))                                    
+17        -0.0973((omeg**-1)*gam*(alpl**0.5))                                
+18         0.0874((omeg**2)*(gam**2)*(kT**-1))                               
+19         0.0792(log(gam)*(ras**-1)*(alpl**3))                              
+20         0.0748(log(gam+1)*(alpl**0.5)*(kT**-1))                           
+
+--- Single-feature comparison (top 10) ---
+rank         r2        loss     scoremodel                                             
+1        0.7771      0.8076    4.2937490.8165(alpl**(1/3)*gam/ras)+2.7788              
+2        0.7756      0.8132    4.2662552.7717(alpl**(1/3)*log(gam + 1)/ras)+2.737      
+3        0.7601      0.8692    4.0016497.1945(sqrt(alpl)*gam/ras)+3.0116               
+4        0.7576      0.8785    3.9620558.8479(sqrt(alpl)*log(gam + 1)/ras)+2.9778      
+5        0.7240      1.0000    3.4965211.0012(exp(alpl)*log(gam + 1)/ras)+2.7246       
+6        0.7235      1.0020    3.4904186.5436(gam*exp(alpl)/ras)+2.7752                
+7        0.7078      1.0590    3.3091231.1813(alpl**(1/3)*sqrt(gam)/ras)+2.5624        
+8        0.7000      1.0870    3.2258698.7044(gam*log(alpl + 1)/ras)+3.3462            
+9        0.6967      1.0990    3.1918783.9294(log(alpl + 1)*log(gam + 1)/ras)+3.3209   
+10       0.6901      1.1232    3.12601617.7088(alpl**(1/3)*gam**2/ras)+3.3714          

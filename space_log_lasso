@@ -1,0 +1,9 @@
+Feature space expansion log (mode: lasso)
+step                            feature_count
+0_original                                  5
+1_power_transforms                         30
+2_exp_transforms                           40
+3_log_transforms                           50
+4_binary_combinations                    1050
+5_ternary_combinations                  11050
+6_after_cleanup                         11025
